@@ -66,6 +66,7 @@ async function main() {
   for (const c of sub.categories) {
     assert(!catKeys.has(c.key), `duplicate category key ${c.key}`);
     assert(!catNames.has(c.name), `duplicate category name ${c.name}`);
+    assert.equal(c.enable, true, `category "${c.name}" must be enabled by default`);
     catKeys.add(c.key);
     catNames.add(c.name);
   }
@@ -80,6 +81,7 @@ async function main() {
   for (const gg of sub.globalGroups) {
     assert(!ggKeys.has(gg.key), `duplicate globalGroup key ${gg.key}`);
     assert(!ggNames.has(gg.name), `duplicate globalGroup name ${gg.name}`);
+    assert.notEqual(gg.enable, false, `globalGroup "${gg.name}" must not be disabled`);
     ggKeys.add(gg.key);
     ggNames.add(gg.name);
 
@@ -128,12 +130,14 @@ async function main() {
 
     const gKeys = new Set();
     const gNames = new Set();
+    const allGroupKeys = new Set(groups.map((g) => g.key));
     const standaloneSigs = new Set();
     const chainedEntrySets = [];
 
     for (const g of groups) {
       assert(!gKeys.has(g.key), `${app.id}: duplicate group key ${g.key}`);
       assert(!gNames.has(g.name), `${app.id}: duplicate group name "${g.name}"`);
+      assert.notEqual(g.enable, false, `${app.id} group "${g.name}" must not be disabled`);
       gKeys.add(g.key);
       gNames.add(g.name);
 
@@ -148,6 +152,11 @@ async function main() {
       checkKeyRefs(g, `${app.id}/${g.name}`);
 
       if (isChainedGroup(g)) {
+        if (g.scopeKeys != null) {
+          for (const sk of toArray(g.scopeKeys)) {
+            assert(allGroupKeys.has(sk), `${app.id} group "${g.name}".scopeKeys references missing group key ${sk}`);
+          }
+        }
         const entrySet = new Set(canonicalChainedGroupEntries(g, app.id));
         const hasDupOrSubset = chainedEntrySets.some((existing) =>
           [...entrySet].every((e) => existing.has(e))

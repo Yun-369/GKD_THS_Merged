@@ -151,13 +151,10 @@ const PREFERRED_ORDER = ['Mrlc', 'ganlinte', '梦念逍遥', 'aoguai', 'AIsouler
 
 async function fetchText(url) {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25000);
     const res = await fetch(url, {
-      signal: controller.signal,
+      signal: AbortSignal.timeout(25000),
       headers: { 'User-Agent': 'GKD-THS-Merged/1.0' },
     });
-    clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.text();
   } catch (err) {
@@ -396,11 +393,7 @@ function deduplicateGlobalGroups(loadedSources) {
 
       if (chained) {
         gg.apps = mergeGlobalApps(gg.apps, []);
-        if (catPrefix !== '开屏广告') {
-          gg.enable = false;
-        } else {
-          delete gg.enable;
-        }
+        gg.enable = true;
         const rec = { gg, sourceLabel, catPrefix, chainedSet: ggEntrySet };
         kept.push(rec);
         if (!firstGroupByCat.has(catPrefix)) firstGroupByCat.set(catPrefix, rec);
@@ -427,11 +420,7 @@ function deduplicateGlobalGroups(loadedSources) {
 
         reindexStandaloneRules(gg, filteredRules);
         gg.apps = mergeGlobalApps(gg.apps, []);
-        if (catPrefix !== '开屏广告') {
-          gg.enable = false;
-        } else {
-          delete gg.enable;
-        }
+        gg.enable = true;
         const newSet = new Set(canonicalChainedGroupEntries(gg, null));
         const rec = { gg, sourceLabel, catPrefix, chainedSet: newSet };
         kept.push(rec);
@@ -532,7 +521,7 @@ function deduplicateApps(loadedSources) {
           continue;
         }
         keptChainedSets.push(entrySet);
-        kept.push({ group, sourceLabel });
+        kept.push({ group, sourceLabel, oldKey: rawGroup.key });
       } else {
         const filteredRules = [];
         for (const r of rules) {
@@ -551,7 +540,7 @@ function deduplicateApps(loadedSources) {
         }
 
         reindexStandaloneRules(group, filteredRules);
-        kept.push({ group, sourceLabel });
+        kept.push({ group, sourceLabel, oldKey: rawGroup.key });
       }
     }
 
@@ -563,6 +552,7 @@ function deduplicateApps(loadedSources) {
       nameCounts.set(item.group.name, (nameCounts.get(item.group.name) || 0) + 1);
     }
     const usedNames = new Set();
+    const keyMapBySource = new Map();
     const finalAppGroups = kept.map((item, idx) => {
       const g = item.group;
       if ((nameCounts.get(g.name) || 0) > 1) {
@@ -574,9 +564,28 @@ function deduplicateApps(loadedSources) {
         g.name = candidate;
       }
       usedNames.add(g.name);
+      if (!keyMapBySource.has(item.sourceLabel)) {
+        keyMapBySource.set(item.sourceLabel, new Map());
+      }
+      if (item.oldKey != null) {
+        keyMapBySource.get(item.sourceLabel).set(item.oldKey, idx);
+      }
       g.key = idx;
+      delete g.enable;
       finalRules += toArray(g.rules).length;
       return g;
+    });
+
+    kept.forEach((item, idx) => {
+      const g = finalAppGroups[idx];
+      if (g.scopeKeys != null) {
+        const srcMap = keyMapBySource.get(item.sourceLabel);
+        const mapped = toArray(g.scopeKeys)
+          .filter((k) => srcMap && srcMap.has(k))
+          .map((k) => srcMap.get(k));
+        if (mapped.length === 0) delete g.scopeKeys;
+        else g.scopeKeys = mapped;
+      }
     });
 
     finalGroups += finalAppGroups.length;
