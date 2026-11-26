@@ -1,0 +1,15 @@
+{
+  "name": "gkd-ths-merged",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Adpro-Team/GKD_THS_List 全量整合去重 GKD 订阅",
+  "type": "module",
+  "scripts": {
+    "merge": "node scripts/merge.mjs",
+    "verify": "node scripts/verify.mjs",
+    "build": "node scripts/merge.mjs && node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "json5": "^2.2.3"
+  }
+}
